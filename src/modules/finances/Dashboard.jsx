@@ -2,17 +2,19 @@ import { useEffect } from 'react'
 import { useFinanceStore } from '../../store/financeStore'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import SummaryCards from './components/SummaryCards'
+import { fmtMoney } from '../../shared/lib/format'
 
 const fmt = (n) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n)
 
 export default function Dashboard() {
-  const fetchTransactions = useFinanceStore((s) => s.fetchTransactions)
+  const fetchFinance = useFinanceStore((s) => s.fetchFinance)
   const getMonthlyData = useFinanceStore((s) => s.getMonthlyData)
   const transactions = useFinanceStore((s) => s.transactions)
+  useFinanceStore((s) => s.cardPurchases) // re-render cuando cambian las cuotas
   const data = getMonthlyData()
 
-  useEffect(() => { fetchTransactions() }, [fetchTransactions])
+  useEffect(() => { fetchFinance() }, [fetchFinance])
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -57,7 +59,7 @@ export default function Dashboard() {
               <li key={t.id} className="flex justify-between items-center text-sm">
                 <span className="text-gray-300">{t.description || t.category}</span>
                 <span className={t.type === 'income' ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium'}>
-                  {t.type === 'income' ? '+' : '-'}{fmt(t.amount)}
+                  {t.type === 'income' ? '+' : '-'}{fmtMoney(t.amount, t.currency ?? 'ARS', { maximumFractionDigits: 0 })}
                 </span>
               </li>
             ))}

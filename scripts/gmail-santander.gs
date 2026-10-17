@@ -1,0 +1,68 @@
+/**
+ * CentiApp · Reenvía los avisos de Santander de Gmail a la app.
+ *
+ * Instalación (una sola vez): ver docs/ingesta-emails.md
+ *   1. Pegar este archivo en https://script.google.com (proyecto nuevo).
+ *   2. Configuración del proyecto > Propiedades del script:
+ *        INGEST_URL   = https://<tu-app>.vercel.app/api/ingest-email
+ *        INGEST_TOKEN = <el mismo valor que en Vercel>
+ *   3. Ejecutar `instalarTrigger` y aceptar los permisos.
+ *   4. (Opcional) Ejecutar `importarUltimosDias` para cargar lo de los últimos 30 días.
+ */
+
+const QUERY = 'from:santander'
+const TZ = 'America/Argentina/Buenos_Aires'
+
+function procesarAvisosSantander() {
+  const props = PropertiesService.getScriptProperties()
+  const url = props.getProperty('INGEST_URL')
+  const token = props.getProperty('INGEST_TOKEN')
+  if (!url || !token) throw new Error('Faltan INGEST_URL / INGEST_TOKEN en Propiedades del script')
+
+  const last = Number(props.getProperty('LAST_PROCESSED') || Date.now() - 24 * 3600 * 1000)
+  // Margen de 1 día en la búsqueda: el filtro fino es por fecha del mensaje.
+  const since = Math.floor(last / 1000) - 24 * 3600
+
+  const messages = GmailApp.search(`${QUERY} after:${since}`, 0, 100)
+    .flatMap((t) => t.getMessages())
+    .filter((m) => m.getDate().getTime() > last)
+    .sort((a, b) => a.getDate() - b.getDate())
+
+  let newest = last
+  for (const m of messages) {
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: `Bearer ${token}` },
+      muteHttpExceptions: true,
+      payload: JSON.stringify({
+        subject: m.getSubject(),
+        body: m.getPlainBody(),
+        html: m.getBody(),
+        date: Utilities.formatDate(m.getDate(), TZ, 'yyyy-MM-dd'),
+      }),
+    })
+    if (res.getResponseCode() !== 200) {
+      // Cortamos acá: el próximo trigger reintenta desde este mensaje.
+      console.error(`Error ${res.getResponseCode()} con "${m.getSubject()}": ${res.getContentText()}`)
+      break
+    }
+    console.log(`${m.getSubject()} → ${res.getContentText()}`)
+    newest = m.getDate().getTime()
+  }
+  props.setProperty('LAST_PROCESSED', String(newest))
+}
+
+function instalarTrigger() {
+  ScriptApp.getProjectTriggers()
+    .filter((t) => t.getHandlerFunction() === 'procesarAvisosSantander')
+    .forEach((t) => ScriptApp.deleteTrigger(t))
+  ScriptApp.newTrigger('procesarAvisosSantander').timeBased().everyMinutes(10).create()
+}
+
+function importarUltimosDias() {
+  const dias = 30
+  PropertiesService.getScriptProperties()
+    .setProperty('LAST_PROCESSED', String(Date.now() - dias * 24 * 3600 * 1000))
+  procesarAvisosSantander()
+}

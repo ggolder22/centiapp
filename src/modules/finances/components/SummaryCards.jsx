@@ -18,6 +18,10 @@ const Card = ({ label, value, icon: Icon, color }) => (
 
 export default function SummaryCards() {
   const getTotals = useFinanceStore((s) => s.getTotals)
+  // Suscripción a los datos para recalcular cuando cambian.
+  useFinanceStore((s) => s.transactions)
+  useFinanceStore((s) => s.cardPurchases)
+  useFinanceStore((s) => s.cards)
   const { income, expense, balance } = getTotals()
 
   return (

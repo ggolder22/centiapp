@@ -3,11 +3,13 @@ import { useFinanceStore } from '../../store/financeStore'
 import SummaryCards from './components/SummaryCards'
 import TransactionForm from './components/TransactionForm'
 import TransactionList from './components/TransactionList'
+import ReviewInbox from './components/ReviewInbox'
+import EmailImport from './components/EmailImport'
 
 export default function FinancesPage() {
-  const fetchTransactions = useFinanceStore((s) => s.fetchTransactions)
+  const fetchFinance = useFinanceStore((s) => s.fetchFinance)
 
-  useEffect(() => { fetchTransactions() }, [fetchTransactions])
+  useEffect(() => { fetchFinance() }, [fetchFinance])
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -18,8 +20,13 @@ export default function FinancesPage() {
 
       <SummaryCards />
 
+      <ReviewInbox />
+
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
-        <TransactionForm />
+        <div className="space-y-6">
+          <TransactionForm />
+          <EmailImport />
+        </div>
         <TransactionList />
       </div>
     </div>

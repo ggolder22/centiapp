@@ -1,8 +1,6 @@
 import { Trash2, TrendingUp, TrendingDown } from 'lucide-react'
 import { useFinanceStore } from '../../../store/financeStore'
-
-const fmt = (n) =>
-  new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(n)
+import { fmtMoney } from '../../../shared/lib/format'
 
 export default function TransactionList() {
   const transactions = useFinanceStore((s) => s.transactions)
@@ -32,10 +30,13 @@ export default function TransactionList() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm text-gray-100 truncate">{t.description || t.category}</p>
-              <p className="text-xs text-gray-500">{t.category} · {t.date}</p>
+              <p className="text-xs text-gray-500">
+                {t.category} · {t.date}
+                {t.source === 'email' && <span className="ml-1.5 text-indigo-400">· email</span>}
+              </p>
             </div>
             <span className={`text-sm font-semibold ${t.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}`}>
-              {t.type === 'income' ? '+' : '-'}{fmt(t.amount)}
+              {t.type === 'income' ? '+' : '-'}{fmtMoney(t.amount, t.currency ?? 'ARS')}
             </span>
             <button
               onClick={() => deleteTransaction(t.id)}

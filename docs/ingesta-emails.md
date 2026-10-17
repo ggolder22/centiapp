@@ -35,6 +35,8 @@ Después de cargarlas, redeployar.
 3. En **Configuración del proyecto › Propiedades del script**, agregar:
    - `INGEST_URL` = `https://<tu-app>.vercel.app/api/ingest-email`
    - `INGEST_TOKEN` = el mismo valor que en Vercel
+   - `QUERY` (opcional) = búsqueda de Gmail. Por defecto es `from:(santander OR santanderrio)`. Si los avisos llegan reenviados desde otra casilla, usar `from:<esa casilla> santander`.
+   - Para ver qué mails encuentra la búsqueda y quién los envía, ejecutar la función `diagnostico`.
 4. Ejecutar `instalarTrigger` y aceptar los permisos.
 5. Opcional: ejecutar `importarUltimosDias` para cargar los avisos de los últimos 30 días.
 

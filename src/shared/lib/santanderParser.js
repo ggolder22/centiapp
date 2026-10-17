@@ -23,7 +23,25 @@ export function htmlToText(html) {
     .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[name] ?? m)
 }
 
-const normalize = (text) => text.replace(/\s+/g, ' ').trim()
+// Los reenvíos de Outlook agregan los links como "texto [https://...]" o "<https://...>".
+const normalize = (text) =>
+  text
+    .replace(/\[(?:https?|mailto):[^\]]*\]/gi, ' ')
+    .replace(/<(?:https?|mailto):[^>]*>/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+// Fecha del email original en un reenvío: "Enviado: viernes, 16 de octubre de 2026 11:40"
+function forwardedDate(text) {
+  const m = text.match(/(?:Enviado|Fecha|Sent|Date)\s*:\s*(?:\p{L}+,?\s+)?(\d{1,2})\s+de\s+(\p{L}+)\s+de\s+(\d{4})/iu)
+  const month = m && MONTHS_ES.indexOf(m[2].toLowerCase()) + 1
+  if (!month) return null
+  return `${m[3]}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}`
+}
 
 // "85.781,00" → 85781 · "29,00" → 29
 export function parseAmount(str) {
@@ -79,7 +97,7 @@ export function parseSantanderEmail(raw, subject = '') {
       installments: 1,
       merchant: recipient,
       description: incoming ? 'Transferencia recibida' : `Transferencia a ${recipient ?? 'tercero'}`,
-      date: isoDate(pick(text, /Fecha\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)),
+      date: isoDate(pick(text, /Fecha\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)) ?? forwardedDate(text),
       time: null,
       card: null,
       account: pick(text, /Cuenta de origen\s*:?\s*(.+?)\s+CBU/i),

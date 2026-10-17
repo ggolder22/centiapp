@@ -10,8 +10,11 @@
  *   4. (Opcional) Ejecutar `importarUltimosDias` para cargar lo de los últimos 30 días.
  */
 
-const QUERY = 'from:santander'
+// Se puede cambiar sin tocar el código con la propiedad del script QUERY.
+const DEFAULT_QUERY = 'from:(santander OR santanderrio)'
 const TZ = 'America/Argentina/Buenos_Aires'
+
+const getQuery = () => PropertiesService.getScriptProperties().getProperty('QUERY') || DEFAULT_QUERY
 
 function procesarAvisosSantander() {
   const props = PropertiesService.getScriptProperties()
@@ -23,10 +26,12 @@ function procesarAvisosSantander() {
   // Margen de 1 día en la búsqueda: el filtro fino es por fecha del mensaje.
   const since = Math.floor(last / 1000) - 24 * 3600
 
-  const messages = GmailApp.search(`${QUERY} after:${since}`, 0, 100)
+  const query = `${getQuery()} after:${since}`
+  const messages = GmailApp.search(query, 0, 100)
     .flatMap((t) => t.getMessages())
     .filter((m) => m.getDate().getTime() > last)
     .sort((a, b) => a.getDate() - b.getDate())
+  console.log(`Búsqueda "${query}": ${messages.length} mensajes nuevos`)
 
   let newest = last
   for (const m of messages) {
@@ -58,6 +63,20 @@ function instalarTrigger() {
     .filter((t) => t.getHandlerFunction() === 'procesarAvisosSantander')
     .forEach((t) => ScriptApp.deleteTrigger(t))
   ScriptApp.newTrigger('procesarAvisosSantander').timeBased().everyMinutes(10).create()
+}
+
+/** Muestra los últimos mails que mencionan a Santander, con su remitente real. */
+function diagnostico() {
+  console.log(`Búsqueda configurada: ${getQuery()}`)
+  const enQuery = GmailApp.search(`${getQuery()} newer_than:30d`, 0, 20).length
+  console.log(`Hilos que coinciden con la búsqueda (últimos 30 días): ${enQuery}`)
+
+  const threads = GmailApp.search('santander newer_than:30d', 0, 15)
+  console.log(`Hilos que mencionan "santander" en cualquier parte: ${threads.length}`)
+  threads.forEach((t) => {
+    const m = t.getMessages().pop()
+    console.log(`${Utilities.formatDate(m.getDate(), TZ, 'dd/MM HH:mm')} | ${m.getFrom()} | ${m.getSubject()}`)
+  })
 }
 
 function importarUltimosDias() {

@@ -8,26 +8,36 @@ function ReviewRow({ item }) {
   const deleteTransaction = useFinanceStore((s) => s.deleteTransaction)
   const deleteCardPurchase = useFinanceStore((s) => s.deleteCardPurchase)
   const [category, setCategory] = useState(item.category)
+  const [description, setDescription] = useState(item.description || item.merchant || '')
   const [saving, setSaving] = useState(false)
 
   const handleConfirm = async () => {
     setSaving(true)
-    await confirmReview(item, category)
+    await confirmReview(item, { category, description })
     setSaving(false)
   }
 
   const handleDelete = () =>
     item.kind === 'card' ? deleteCardPurchase(item.id) : deleteTransaction(item.id)
 
+  const isTransfer = item.kind === 'tx' && /^Transferencia/.test(item.description ?? '')
+
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-      <div className="flex-1 min-w-[160px]">
-        <p className="text-sm text-gray-100 truncate flex items-center gap-1.5">
+      <div className="flex-1 min-w-[200px]">
+        <div className="flex items-center gap-1.5">
           {item.kind === 'card' && <CreditCard size={13} className="text-indigo-400 shrink-0" />}
-          {item.description || item.merchant}
-        </p>
-        <p className="text-xs text-gray-500">
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleConfirm()}
+            placeholder={isTransfer ? 'Motivo / a quién (ej. Alquiler - Juan Pérez)' : 'Descripción'}
+            className="w-full bg-transparent border-b border-gray-600 hover:border-gray-500 focus:border-indigo-500 text-sm text-gray-100 py-0.5 focus:outline-none"
+          />
+        </div>
+        <p className="text-xs text-gray-500 mt-1">
           {item.date}
+          {item.merchant && ` · ${isTransfer ? 'CUIT/CUIL ' : ''}${item.merchant}`}
           {item.installments > 1 && ` · ${item.installments} cuotas`}
         </p>
       </div>
@@ -72,7 +82,7 @@ export default function ReviewInbox() {
         <Inbox size={16} className="text-amber-400" />
         <h2 className="text-base font-semibold text-gray-100">A revisar</h2>
         <span className="text-xs bg-amber-500/20 text-amber-300 rounded-full px-2 py-0.5">{items.length}</span>
-        <p className="text-xs text-gray-500 ml-auto hidden sm:block">La categoría que elijas se recuerda para ese comercio</p>
+        <p className="text-xs text-gray-500 ml-auto hidden sm:block">Descripción y categoría se recuerdan para ese comercio o destinatario</p>
       </div>
       <ul className="divide-y divide-gray-700">
         {items.map((item) => <ReviewRow key={`${item.kind}-${item.id}`} item={item} />)}

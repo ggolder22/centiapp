@@ -9,10 +9,9 @@ function matchRule(rules, merchant) {
   const name = normalizeMerchant(merchant)
   if (!name) return null
   // La regla más específica (patrón más largo) gana.
-  const rule = rules
+  return rules
     .filter((r) => name.includes(r.pattern))
-    .sort((a, b) => b.pattern.length - a.pattern.length)[0]
-  return rule?.category ?? null
+    .sort((a, b) => b.pattern.length - a.pattern.length)[0] ?? null
 }
 
 async function findOrCreateCard(db, userId, card) {
@@ -40,20 +39,20 @@ async function findOrCreateCard(db, userId, card) {
 export async function ingestParsed(db, userId, parsed, { fallbackDate } = {}) {
   const { data: rules, error: rulesError } = await db
     .from('merchant_rules')
-    .select('pattern, category')
+    .select('pattern, category, label')
     .eq('user_id', userId)
   if (rulesError) throw rulesError
 
-  const ruleCategory = matchRule(rules ?? [], parsed.merchant)
+  const rule = matchRule(rules ?? [], parsed.merchant)
   const date = parsed.date ?? fallbackDate ?? new Date().toISOString().slice(0, 10)
   const common = {
     user_id: userId,
     amount: parsed.amount,
     currency: parsed.currency,
-    category: ruleCategory ?? FALLBACK_CATEGORY[parsed.direction],
+    category: rule?.category ?? FALLBACK_CATEGORY[parsed.direction],
     source: 'email',
     source_ref: parsed.sourceRef,
-    needs_review: !ruleCategory,
+    needs_review: !rule,
   }
 
   let table, row
@@ -64,7 +63,8 @@ export async function ingestParsed(db, userId, parsed, { fallbackDate } = {}) {
       ...common,
       card_id: card.id,
       merchant: parsed.merchant,
-      description: parsed.kind === 'auto_debit' ? `Débito automático ${parsed.merchant}` : parsed.merchant,
+      description: rule?.label
+        ?? (parsed.kind === 'auto_debit' ? `Débito automático ${parsed.merchant}` : parsed.merchant),
       installments: parsed.installments,
       purchase_date: date,
     }
@@ -74,7 +74,7 @@ export async function ingestParsed(db, userId, parsed, { fallbackDate } = {}) {
       ...common,
       type: parsed.direction,
       merchant: parsed.merchant,
-      description: parsed.description,
+      description: rule?.label ?? parsed.description,
       date,
     }
   }

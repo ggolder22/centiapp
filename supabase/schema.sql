@@ -84,9 +84,11 @@ create table if not exists public.merchant_rules (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
   pattern    text not null,
   category   text not null,
+  label      text,               -- descripción a usar (ej. "Alquiler - Juan Pérez")
   created_at timestamptz not null default now(),
   unique (user_id, pattern)
 );
+alter table public.merchant_rules add column if not exists label text;
 
 -- ── RLS: cada usuario ve y modifica solo sus filas ──────────────────────────
 do $$

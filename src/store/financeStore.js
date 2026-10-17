@@ -90,26 +90,32 @@ export const useFinanceStore = create((set, get) => ({
     return result
   },
 
-  /** Confirma la categoría de un movimiento pendiente y aprende la regla del comercio. */
-  confirmReview: async (item, category) => {
+  /**
+   * Confirma un movimiento pendiente (categoría + descripción) y aprende la regla
+   * del comercio/destinatario para los próximos.
+   */
+  confirmReview: async (item, { category, description }) => {
     const table = item.kind === 'card' ? 'card_purchases' : 'transactions'
+    const desc = description?.trim() || item.description
     const { error } = await supabase
       .from(table)
-      .update({ category, needs_review: false })
+      .update({ category, description: desc, needs_review: false })
       .eq('id', item.id)
     if (error) return { error }
 
     const pattern = normalizeMerchant(item.merchant)
     if (pattern) {
+      // Solo se recuerda la descripción si el usuario la cambió.
+      const label = desc !== item.description ? desc : null
       await supabase
         .from('merchant_rules')
-        .upsert({ pattern, category }, { onConflict: 'user_id,pattern' })
-      // Aplica la misma categoría al resto de pendientes del mismo comercio.
-      const pendingTx = supabase.from('transactions').update({ category, needs_review: false })
-        .eq('needs_review', true).eq('merchant', item.merchant).eq('type', item.type)
+        .upsert({ pattern, category, label }, { onConflict: 'user_id,pattern' })
+      // Aplica lo mismo al resto de pendientes del mismo comercio.
+      const updates = { category, needs_review: false, ...(label && { description: label }) }
       await Promise.all([
-        pendingTx,
-        item.type === 'expense' && supabase.from('card_purchases').update({ category, needs_review: false })
+        supabase.from('transactions').update(updates)
+          .eq('needs_review', true).eq('merchant', item.merchant).eq('type', item.type),
+        item.type === 'expense' && supabase.from('card_purchases').update(updates)
           .eq('needs_review', true).eq('merchant', item.merchant),
       ])
     }

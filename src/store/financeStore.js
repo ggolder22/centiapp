@@ -45,6 +45,21 @@ export const useFinanceStore = create((set, get) => ({
     if (!error) set((s) => ({ transactions: [data, ...s.transactions] }))
   },
 
+  updateTransaction: async (id, updates) => {
+    const { data, error } = await supabase
+      .from('transactions')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single()
+    if (!error) set((s) => ({
+      transactions: s.transactions
+        .map((t) => (t.id === id ? data : t))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    }))
+    return { error }
+  },
+
   deleteTransaction: async (id) => {
     const { error } = await supabase.from('transactions').delete().eq('id', id)
     if (!error) set((s) => ({ transactions: s.transactions.filter((t) => t.id !== id) }))

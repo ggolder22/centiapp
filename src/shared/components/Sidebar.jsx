@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, TrendingUp, CreditCard, Calendar, Bot, Briefcase, FolderKanban, LogOut, X } from 'lucide-react'
+import { LayoutDashboard, TrendingUp, CreditCard, FileBarChart, Calendar, Bot, Briefcase, FolderKanban, LogOut, X } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 
 const links = [
   { to: '/',            label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/finanzas',    label: 'Finanzas',   icon: TrendingUp },
   { to: '/tarjetas',    label: 'Tarjetas',   icon: CreditCard },
+  { to: '/informes',    label: 'Informes',   icon: FileBarChart },
   { to: '/proyectos',   label: 'Proyectos',  icon: FolderKanban },
   { to: '/calendario',  label: 'Calendario', icon: Calendar },
   { to: '/asistente',   label: 'Asistente',  icon: Bot },

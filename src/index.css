@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* Impresión / "Guardar como PDF" (Informes) */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

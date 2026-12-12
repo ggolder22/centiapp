@@ -10,6 +10,7 @@ import ProjectDetail from '../../modules/projects/ProjectDetail'
 import CalendarPage from '../../modules/calendar/CalendarPage'
 import AssistantPage from '../../modules/assistant/AssistantPage'
 import WorkPage from '../../modules/work/WorkPage'
+import ReportsPage from '../../modules/reports/ReportsPage'
 
 const router = createBrowserRouter([
   {
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
       { index: true, element: <Dashboard /> },
       { path: 'finanzas', element: <FinancesPage /> },
       { path: 'tarjetas', element: <CardsPage /> },
+      { path: 'informes', element: <ReportsPage /> },
       { path: 'proyectos', element: <ProjectsPage /> },
       { path: 'proyectos/:id', element: <ProjectDetail /> },
       { path: 'calendario', element: <CalendarPage /> },

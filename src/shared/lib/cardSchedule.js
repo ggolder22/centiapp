@@ -42,6 +42,7 @@ export function buildInstallments(purchase, card) {
     card_id: purchase.card_id,
     merchant: purchase.merchant,
     category: purchase.category,
+    needs_review: !!purchase.needs_review,
     currency: purchase.currency ?? 'ARS',
     number: i + 1,
     of: n,

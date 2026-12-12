@@ -88,6 +88,26 @@ export async function ingestParsed(db, userId, parsed, { fallbackDate } = {}) {
 }
 
 /**
+ * Solo verifica (no escribe): ¿este email está cargado en la base?
+ * @returns {{ status: 'loaded'|'missing'|'ignored', parsed?: object }}
+ */
+export async function checkEmail(db, userId, { subject = '', body = '', html = '' } = {}) {
+  const parsed = parseSantanderEmail(body, subject) ?? parseSantanderEmail(html, subject)
+  if (!parsed) return { status: 'ignored' }
+  if (!parsed.sourceRef) return { status: 'missing', parsed }
+
+  const table = parsed.card?.isCredit ? 'card_purchases' : 'transactions'
+  const { data, error } = await db
+    .from(table)
+    .select('id')
+    .eq('user_id', userId)
+    .eq('source_ref', parsed.sourceRef)
+    .limit(1)
+  if (error) throw error
+  return { status: data.length ? 'loaded' : 'missing', table, parsed }
+}
+
+/**
  * Parsea e ingesta un email. `body` puede ser texto plano; `html` se usa como respaldo.
  * @returns {{ status: 'created'|'duplicate'|'ignored', table?: string, parsed?: object }}
  */

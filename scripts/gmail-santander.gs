@@ -65,6 +65,46 @@ function instalarTrigger() {
   ScriptApp.newTrigger('procesarAvisosSantander').timeBased().everyMinutes(10).create()
 }
 
+/**
+ * Revisa los avisos de los últimos 30 días y verifica si cada uno está cargado
+ * en la base. No carga nada. Para cargar los faltantes: importarUltimosDias.
+ */
+function verificar() {
+  const props = PropertiesService.getScriptProperties()
+  const url = props.getProperty('INGEST_URL')
+  const token = props.getProperty('INGEST_TOKEN')
+
+  const messages = GmailApp.search(`${getQuery()} newer_than:30d`, 0, 200)
+    .flatMap((t) => t.getMessages())
+    .sort((a, b) => a.getDate() - b.getDate())
+
+  const res = { loaded: [], missing: [], ignored: [], error: [] }
+  for (const m of messages) {
+    const label = `${Utilities.formatDate(m.getDate(), TZ, 'dd/MM HH:mm')} | ${m.getSubject()}`
+    const r = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: `Bearer ${token}` },
+      muteHttpExceptions: true,
+      payload: JSON.stringify({ check: true, subject: m.getSubject(), body: m.getPlainBody(), html: m.getBody() }),
+    })
+    if (r.getResponseCode() !== 200) {
+      res.error.push(`${label} → HTTP ${r.getResponseCode()} ${r.getContentText()}`)
+      continue
+    }
+    const j = JSON.parse(r.getContentText())
+    const detail = j.kind ? ` → ${j.kind} ${j.currency} ${j.amount} ${j.merchant ?? ''} (${j.date ?? 's/fecha'})` : ''
+    res[j.status].push(label + detail)
+  }
+
+  console.log(`Total: ${messages.length} | cargados: ${res.loaded.length} | FALTAN: ${res.missing.length} | ` +
+    `no reconocidos: ${res.ignored.length} | errores: ${res.error.length}`)
+  if (res.missing.length) console.log('── FALTAN CARGAR ──\n' + res.missing.join('\n'))
+  if (res.ignored.length) console.log('── NO RECONOCIDOS (no son movimientos o formato nuevo) ──\n' + res.ignored.join('\n'))
+  if (res.error.length) console.log('── ERRORES ──\n' + res.error.join('\n'))
+  if (res.loaded.length) console.log('── CARGADOS ──\n' + res.loaded.join('\n'))
+}
+
 /** Muestra los últimos mails que mencionan a Santander, con su remitente real. */
 function diagnostico() {
   console.log(`Búsqueda configurada: ${getQuery()}`)

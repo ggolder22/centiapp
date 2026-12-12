@@ -16,13 +16,14 @@ const Card = ({ label, value, icon: Icon, color }) => (
   </div>
 )
 
-export default function SummaryCards() {
+/** @param {{ range?: { from?: string, to?: string } }} props  sin range = acumulado */
+export default function SummaryCards({ range }) {
   const getTotals = useFinanceStore((s) => s.getTotals)
   // Suscripción a los datos para recalcular cuando cambian.
   useFinanceStore((s) => s.transactions)
   useFinanceStore((s) => s.cardPurchases)
   useFinanceStore((s) => s.cards)
-  const { income, expense, balance } = getTotals()
+  const { income, expense, balance } = getTotals(range)
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

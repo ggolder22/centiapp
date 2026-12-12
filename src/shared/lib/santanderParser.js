@@ -79,6 +79,10 @@ export function parseSantanderEmail(raw, subject = '') {
   const text = normalize(/<\w+[^>]*>/.test(raw) ? htmlToText(raw) : raw)
   const lower = `${subject} ${text}`.toLowerCase()
 
+  // "¿Intentaste hacer este pago?" es una alerta de seguridad, no un pago:
+  // si se concreta, llega después el aviso "Pagaste $X".
+  if (/intentaste hacer este pago/.test(lower)) return null
+
   const cardMatch = text.match(/Tarjeta\s+Santander\s+(.+?)\s+terminada\s+en\s+(\d{4})/i)
   const card = cardMatch
     ? { label: cardMatch[1].trim(), last4: cardMatch[2], isCredit: /cr[ée]dito/i.test(cardMatch[1]) }

@@ -134,26 +134,59 @@ export const useFinanceStore = create((set, get) => ({
   getPaidInstallmentsARS: () =>
     get().getInstallments().filter((i) => isARS(i) && i.due_date <= today()),
 
-  getTotals: () => {
-    const { transactions } = get()
-    const ars = transactions.filter(isARS)
-    const income = ars.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-    const cash = ars.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-    const card = get().getPaidInstallmentsARS().reduce((s, i) => s + i.amount, 0)
-    const expense = cash + card
+  /**
+   * Movimientos en ARS unificados (cuenta + cuotas de tarjeta ya vencidas),
+   * opcionalmente filtrados por rango { from, to } (fechas 'YYYY-MM-DD', inclusive).
+   */
+  getMovementsARS: (range) => {
+    const inRange = (d) => !range || ((!range.from || d >= range.from) && (!range.to || d <= range.to))
+    const cash = get().transactions.filter(isARS).map((t) => ({
+      id: t.id,
+      date: t.date,
+      type: t.type,
+      amount: Number(t.amount),
+      category: t.category,
+      description: t.description || t.category,
+      source: 'cuenta',
+    }))
+    const card = get().getPaidInstallmentsARS().map((i) => ({
+      id: `${i.purchase_id}-${i.number}`,
+      date: i.due_date,
+      type: 'expense',
+      amount: i.amount,
+      category: i.category,
+      description: i.of > 1 ? `${i.merchant} (cuota ${i.number}/${i.of})` : i.merchant,
+      source: 'tarjeta',
+    }))
+    return [...cash, ...card].filter((m) => inRange(m.date)).sort((a, b) => b.date.localeCompare(a.date))
+  },
+
+  getTotals: (range) => {
+    const movs = get().getMovementsARS(range)
+    const sum = (type) => movs.filter((m) => m.type === type).reduce((s, m) => s + m.amount, 0)
+    const income = sum('income')
+    const expense = sum('expense')
     return { income, expense, balance: income - expense }
   },
 
-  getMonthlyData: () => {
+  getMonthlyData: (range) => {
     const map = {}
-    const add = (date, type, amount) => {
-      const month = date.slice(0, 7)
+    get().getMovementsARS(range).forEach((m) => {
+      const month = m.date.slice(0, 7)
       if (!map[month]) map[month] = { month, income: 0, expense: 0 }
-      map[month][type] += Number(amount)
-    }
-    get().transactions.filter(isARS).forEach((t) => add(t.date, t.type, t.amount))
-    get().getPaidInstallmentsARS().forEach((i) => add(i.due_date, 'expense', i.amount))
+      map[month][m.type] += m.amount
+    })
     return Object.values(map).sort((a, b) => a.month.localeCompare(b.month))
+  },
+
+  /** Gastos del rango agrupados por categoría, de mayor a menor. */
+  getExpensesByCategory: (range) => {
+    const map = {}
+    get().getMovementsARS(range).filter((m) => m.type === 'expense').forEach((m) => {
+      const key = m.category || 'Sin categoría'
+      map[key] = (map[key] ?? 0) + m.amount
+    })
+    return Object.entries(map).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount)
   },
 
   /** Lo que hay que pagar de tarjeta en cada uno de los próximos `months` meses. */

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useFinanceStore } from '../../store/financeStore'
 import SummaryCards from './components/SummaryCards'
 import TransactionForm from './components/TransactionForm'
@@ -6,8 +6,16 @@ import TransactionList from './components/TransactionList'
 import ReviewInbox from './components/ReviewInbox'
 import EmailImport from './components/EmailImport'
 
+const currentMonth = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 export default function FinancesPage() {
   const fetchFinance = useFinanceStore((s) => s.fetchFinance)
+  // Mes que se está viendo ('YYYY-MM') o 'all' para todo el historial.
+  const [month, setMonth] = useState(currentMonth)
+  const range = month === 'all' ? undefined : { from: `${month}-01`, to: `${month}-31` }
 
   useEffect(() => { fetchFinance() }, [fetchFinance])
 
@@ -18,7 +26,7 @@ export default function FinancesPage() {
         <p className="text-sm text-gray-400 mt-1">Registrá tus ingresos y gastos</p>
       </div>
 
-      <SummaryCards />
+      <SummaryCards range={range} />
 
       <ReviewInbox />
 
@@ -27,7 +35,7 @@ export default function FinancesPage() {
           <TransactionForm />
           <EmailImport />
         </div>
-        <TransactionList />
+        <TransactionList month={month} onMonthChange={setMonth} />
       </div>
     </div>
   )
